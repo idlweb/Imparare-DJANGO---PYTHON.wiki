@@ -27,3 +27,5 @@ e questo?
 `**Report.objects.extra({**`
   `**where=['(`persona`.`identity` = CONCAT("u", `report`.`user_id`)']**`
 `**})**`
+
+Un alias può sempre servire!
