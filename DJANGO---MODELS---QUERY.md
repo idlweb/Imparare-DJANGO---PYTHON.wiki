@@ -31,3 +31,58 @@ e questo?
 Un alias può sempre servire!
 
 `**Foo.objects.filter(cond=1).extra(select={'sth_shiny':'my_field'})**`
+
+altre possibilità più pytoniche:
+
+`class PersonObjects(Manager):`
+    `attrs = { `
+        `'fullName': "CONCAT(firstName, ' ', name)"`
+    `}   `
+    `def get_query_set(self):`
+        `return super(PersonObjects, self).get_query_set().extra(`
+            `select=self.attrs)`
+
+I also configured this in my model:
+
+`objects = managers.PersonObjects()`
+
+It's not a bug. filter() only inspects model definitions, so it doesn't recognize fullName as a declared field (because it's not - it's an extra argument in a query).
+
+You can add the fullName to WHERE using extra():
+
+`Person.objects.extra(where=["fullName LIKE %s"], params=["Alexei%"])`
+
+o diretto (meno elegante)
+
+`models.Person.objects.extra(where=["CONCAT(firstName, ' ', name) LIKE %s"], params=['Alexei%'])`
+
+con Python:
+
+`from django.db.models import Aggregate`
+`from django.db.models.sql.aggregates import Aggregate as SQLAggregate`
+
+`class SqlAggregate(SQLAggregate):`
+    `sql_function = 'CONCAT_WS'`
+    `sql_template = u'%(function)s(" ", %(field)s, %(columns_to_concatenate)s)'`
+
+    `def as_sql(self, qn, connection):`
+        `self.extra['columns_to_concatenate'] = ', '.join(`
+        `['.'.join([qn(self.col[0]), qn(c.strip())]) for c in self.extra['with_columns'].split(',')])`
+        `return super(SqlAggregate, self).as_sql(qn, connection)`
+
+`class Concatenate(Aggregate):`
+    `sql = SqlAggregate`
+
+    `def __init__(self, expression, **extra):`
+        `super(Concatenate, self).__init__(`
+            `expression,`
+            `**extra)`
+
+    `def add_to_query(self, query, alias, col, source, is_summary):`
+
+        `aggregate = self.sql(col,`
+                         `source=source,`
+                         `is_summary=is_summary,`
+                         `**self.extra)`
+
+        `query.aggregates[alias] = aggregate`
