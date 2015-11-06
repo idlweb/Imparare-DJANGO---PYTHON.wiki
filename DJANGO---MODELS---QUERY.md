@@ -29,3 +29,5 @@ e questo?
 `**})**`
 
 Un alias può sempre servire!
+
+`**Foo.objects.filter(cond=1).extra(select={'sth_shiny':'my_field'})**`
